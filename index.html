@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Impossible Physics Universe 🌌</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #111;
+    cursor: crosshair;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+
+function random(min,max){ return Math.random()*(max-min)+min; }
+function randomChoice(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// Sound function (optional)
+function playSound(volume=0.05){
+    const audio = new Audio();
+    audio.src = 'https://freesound.org/data/previews/522/522827_10226527-lq.mp3';
+    audio.volume = volume;
+    audio.play().catch(()=>{});
+}
+
+class Shape {
+    constructor(){
+        this.x = random(50,canvas.width-50);
+        this.y = random(50,canvas.height-50);
+        this.vx = random(-2,2);
+        this.vy = random(-2,2);
+        this.size = random(20,60);
+        this.type = randomChoice(['circle','square','triangle']);
+        this.color = `hsl(${random(0,360)},80%,60%)`;
+        this.spin = random(-0.05,0.05);
+        this.angle = 0;
+        this.gravity = random(0.02,0.06);
+        this.orbit = null; // optional orbit target
+    }
+
+    draw(){
+        ctx.fillStyle = this.color;
+        ctx.shadowColor = this.color;
+        ctx.shadowBlur = 20;
+        ctx.beginPath();
+        switch(this.type){
+            case 'circle':
+                ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
+                ctx.fill();
+                break;
+            case 'square':
+                ctx.save();
+                ctx.translate(this.x,this.y);
+                ctx.rotate(this.angle);
+                ctx.fillRect(-this.size/2,-this.size/2,this.size,this.size);
+                ctx.restore();
+                break;
+            case 'triangle':
+                ctx.save();
+                ctx.translate(this.x,this.y);
+                ctx.rotate(this.angle);
+                ctx.moveTo(0,-this.size/2);
+                ctx.lineTo(-this.size/2,this.size/2);
+                ctx.lineTo(this.size/2,this.size/2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+                break;
+        }
+    }
+
+    update(shapes){
+        // random gravity flip
+        if(Math.random()<0.01) this.gravity*=-1;
+        this.vy += this.gravity;
+
+        // orbit around mouse if assigned
+        if(this.orbit){
+            let dx = this.orbit.x-this.x;
+            let dy = this.orbit.y-this.y;
+            this.vx += dx/200;
+            this.vy += dy/200;
+        }
+
+        // move
+        this.x += this.vx;
+        this.y += this.vy;
+        this.angle += this.spin;
+
+        // edge collisions with rubber effect
+        if(this.x+this.size>canvas.width){ this.vx*=-1; this.size*=random(0.9,1.2); playSound(); }
+        if(this.x-this.size<0){ this.vx*=-1; this.size*=random(0.9,1.2); playSound(); }
+        if(this.y+this.size>canvas.height){ this.vy*=-1; this.size*=random(0.9,1.2); playSound(); }
+        if(this.y-this.size<0){ this.vy*=-1; this.size*=random(0.9,1.2); playSound(); }
+
+        // shape-shape collisions
+        for(let other of shapes){
+            if(other===this) continue;
+            let dx = other.x-this.x;
+            let dy = other.y-this.y;
+            let dist = Math.sqrt(dx*dx+dy*dy);
+            if(dist<this.size+other.size){
+                // bounce
+                let angle = Math.atan2(dy,dx);
+                let targetX = this.x + Math.cos(angle)*(this.size+other.size);
+                let targetY = this.y + Math.sin(angle)*(this.size+other.size);
+                let ax = (targetX - other.x)*0.05;
+                let ay = (targetY - other.y)*0.05;
+                this.vx -= ax; this.vy -= ay;
+                other.vx += ax; other.vy += ay;
+                this.size *= random(0.95,1.05);
+                other.size *= random(0.95,1.05);
+            }
+        }
+
+        // slight size wobble
+        this.size += random(-0.2,0.2);
+        if(this.size<10) this.size=10;
+        if(this.size>80) this.size=80;
+
+        // slow color shift
+        let h = parseInt(this.color.match(/hsl\((\d+)/)[1]);
+        h = (h+0.5)%360;
+        this.color = `hsl(${h},80%,60%)`;
+    }
+}
+
+const shapes = [];
+for(let i=0;i<30;i++) shapes.push(new Shape());
+
+canvas.addEventListener('mousemove', e=>{
+    shapes.forEach(shape=>{
+        let dx = e.clientX-shape.x;
+        let dy = e.clientY-shape.y;
+        let dist = Math.sqrt(dx*dx+dy*dy);
+        if(dist<200) shape.orbit = {x:e.clientX,y:e.clientY};
+        else shape.orbit = null;
+    });
+});
+
+function spawnShape(){
+    if(shapes.length<50) shapes.push(new Shape());
+    setTimeout(spawnShape,random(1000,3000));
+}
+spawnShape();
+
+function animate(){
+    ctx.fillStyle = 'rgba(17,17,17,0.2)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    shapes.forEach(s=>{ s.update(shapes); s.draw(); });
+    requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
